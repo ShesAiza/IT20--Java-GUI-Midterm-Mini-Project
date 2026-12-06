@@ -132,6 +132,26 @@ public class RoomReservationRecorder {
 
     return true;
     }
+
+     // MANUAL INSERTION SORT 
+  public void sortRoomsByNumber() {
+
+        for (int i = 1; i < roomCount; i++) {
+
+            Room key = rooms[i];
+            int j = i - 1;
+
+               while (j >= 0 &&
+                   rooms[j].roomNumber > key.roomNumber) {
+
+                rooms[j + 1] = rooms[j];
+                j--;
+            }
+
+            rooms[j + 1] = key;
+        }
+    }
+
   
     // MANUAL LINEAR SEARCH
     public int searchRoom(int number) {
