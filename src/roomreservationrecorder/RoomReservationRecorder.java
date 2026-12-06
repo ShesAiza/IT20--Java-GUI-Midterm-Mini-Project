@@ -132,8 +132,7 @@ public class RoomReservationRecorder {
 
     return true;
     }
-
-    
+  
     // MANUAL LINEAR SEARCH
     public int searchRoom(int number) {
 
