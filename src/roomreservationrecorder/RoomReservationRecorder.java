@@ -3,6 +3,8 @@ package roomreservationrecorder;
 
 public class RoomReservationRecorder {
 
+    
+    
         
     // MANUALLY IMPLEMENTED ARRAY
     private final Room[] rooms = new Room[100];
@@ -14,6 +16,16 @@ public class RoomReservationRecorder {
     private int rear = -1;
     private int queueCount = 0;
 
+    // FILE STORAGE LOCATION
+    private static final java.nio.file.Path DATA_FILE =
+    java.nio.file.Paths.get(
+        System.getProperty("user.home"),
+        "Documents",
+        "FILE HANDLINGS DATU&LIBAGO",
+        "reservation&bookings.txt"
+    );
+    
+    
     // ROOM RECORD
     public static class Room {
         public int roomNumber;
@@ -31,6 +43,8 @@ public class RoomReservationRecorder {
         }
     }
 
+    
+    
     // BOOKING RECORD
     public static class Booking {
         public int roomNumber;
@@ -55,10 +69,12 @@ public class RoomReservationRecorder {
             return false;
         }
 
-        rooms[roomCount] = new Room(number, type, price);
-        roomCount++;
+       rooms[roomCount] = new Room(number, type, price);
+    roomCount++;
 
-        return true;
+    saveToFile();
+
+    return true;
     }
 
     
@@ -95,6 +111,8 @@ public class RoomReservationRecorder {
     rooms[index].roomNumber = newNumber;
     rooms[index].roomType = newType.trim();
     rooms[index].price = newPrice;
+    
+    saveToFile();
 
     return true;
     }
@@ -130,6 +148,8 @@ public class RoomReservationRecorder {
     rooms[roomCount - 1] = null;
     roomCount--;
 
+    saveToFile();
+    
     return true;
     }
 
@@ -224,6 +244,8 @@ public class RoomReservationRecorder {
     room.guestName = guestName;
     room.status = "Occupied";
 
+    saveToFile();
+    
     return true;
     }
 
@@ -242,6 +264,8 @@ public class RoomReservationRecorder {
     room.guestName = "";
     room.status = "Available";
 
+    saveToFile();
+    
     return true;
     }
 
@@ -293,6 +317,8 @@ public class RoomReservationRecorder {
 
     queueCount++;
 
+    saveToFile();
+    
     return true;
     }
 
@@ -324,6 +350,8 @@ public class RoomReservationRecorder {
     front = (front + 1) % bookingQueue.length;
     queueCount--;
 
+    saveToFile();
+    
     return next;
     }
 
@@ -341,14 +369,213 @@ public class RoomReservationRecorder {
     public int getQueueCount() {
         return queueCount;
     }
+    
+    
+    // SAVE ROOMS AND BOOKINGS
+    public void saveToFile() {
+
+    try {
+
+        // CREATE FOLDER IF IT DOES NOT EXIST
+        java.nio.file.Files.createDirectories(
+            DATA_FILE.getParent()
+        );
+
+        // OVERWRITE FILE WITH CURRENT RECORDS
+        try (java.io.BufferedWriter writer =
+            java.nio.file.Files.newBufferedWriter(
+                DATA_FILE,
+                java.nio.charset.StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+                java.nio.file.StandardOpenOption.WRITE
+            )) {
+
+            // SAVE ALL ROOM RECORDS
+            for (int i = 0; i < roomCount; i++) {
+
+                Room room = rooms[i];
+
+                writer.write(
+                    "ROOM|" +
+                    room.roomNumber + "|" +
+                    encodeText(room.roomType) + "|" +
+                    room.price + "|" +
+                    encodeText(room.status) + "|" +
+                    encodeText(room.guestName)
+                );
+
+                writer.newLine();
+            }
+
+            // SAVE PENDING BOOKINGS IN FIFO ORDER
+            for (int i = 0; i < queueCount; i++) {
+
+                int position =
+                    (front + i) % bookingQueue.length;
+
+                Booking booking = bookingQueue[position];
+
+                writer.write(
+                    "BOOKING|" +
+                    booking.roomNumber + "|" +
+                    encodeText(booking.guestName)
+                );
+
+                writer.newLine();
+            }
+        }
+
+    } catch (java.io.IOException e) {
+
+        javax.swing.JOptionPane.showMessageDialog(
+            null,
+            "Unable to save reservation records:\n"
+            + e.getMessage()
+        );
+    }
+    }
+
+    // CONVERT TEXT INTO FILE-SAFE FORMAT
+    private static String encodeText(String value) {
+
+    if (value == null) {
+        value = "";
+    }
+
+    return java.util.Base64.getEncoder().encodeToString(
+        value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+    );
+}
+
+// CONVERT FILE TEXT BACK TO NORMAL TEXT
+private static String decodeText(String value) {
+
+    return new String(
+        java.util.Base64.getDecoder().decode(value),
+        java.nio.charset.StandardCharsets.UTF_8
+    );
+}
+
+
+// LOAD ROOMS AND BOOKINGS FROM FILE
+public void loadFromFile() {
+
+    // CHECK IF FILE EXISTS
+    if (!java.nio.file.Files.exists(DATA_FILE)) {
+        return;
+    }
+
+    // CLEAR CURRENT ROOM ARRAY
+    for (int i = 0; i < rooms.length; i++) {
+        rooms[i] = null;
+    }
+
+    // CLEAR CURRENT BOOKING QUEUE
+    for (int i = 0; i < bookingQueue.length; i++) {
+        bookingQueue[i] = null;
+    }
+
+    roomCount = 0;
+    front = 0;
+    rear = -1;
+    queueCount = 0;
+
+    try (java.io.BufferedReader reader =
+        java.nio.file.Files.newBufferedReader(
+            DATA_FILE,
+            java.nio.charset.StandardCharsets.UTF_8
+        )) {
+
+        String line;
+
+        while ((line = reader.readLine()) != null) {
+
+            try {
+
+                String[] parts = line.split("\\|", -1);
+
+                // RESTORE ROOM RECORD
+                if (parts[0].equals("ROOM") &&
+                    parts.length == 6 &&
+                    roomCount < rooms.length) {
+
+                    int number =
+                        Integer.parseInt(parts[1]);
+
+                    String type =
+                        decodeText(parts[2]);
+
+                    double price =
+                        Double.parseDouble(parts[3]);
+
+                    String status =
+                        decodeText(parts[4]);
+
+                    String guest =
+                        decodeText(parts[5]);
+
+                    Room room = new Room(
+                        number, type, price
+                    );
+
+                    room.status = status;
+                    room.guestName = guest;
+
+                    rooms[roomCount] = room;
+                    roomCount++;
+                }
+
+                // RESTORE PENDING BOOKING
+                else if (parts[0].equals("BOOKING") &&
+                         parts.length == 3 &&
+                         queueCount < bookingQueue.length) {
+
+                    int number =
+                        Integer.parseInt(parts[1]);
+
+                    String guest =
+                        decodeText(parts[2]);
+
+                    // DO NOT RESTORE BOOKING FOR MISSING ROOM
+                    if (searchRoom(number) != -1) {
+
+                        rear = (rear + 1)
+                            % bookingQueue.length;
+
+                        bookingQueue[rear] =
+                            new Booking(number, guest);
+
+                        queueCount++;
+                    }
+                }
+
+            } catch (RuntimeException invalidLine) {
+
+                System.err.println(
+                    "Skipping invalid record: " + line
+                );
+            }
+        }
+
+    } catch (java.io.IOException e) {
+
+        javax.swing.JOptionPane.showMessageDialog(
+            null,
+            "Unable to load reservation records:\n"
+            + e.getMessage()
+        );
+    }
+    }
+
 
     // MAIN METHOD
     public static void main(String[] args) {
 
         javax.swing.SwingUtilities.invokeLater(() -> {
-            HOME home = new HOME();
-            home.setVisible(true);
-        });
+        AdminLogin login = new AdminLogin();
+        login.setVisible(true);
+    });
     }
     public Booking getBookingAt(int position) {
     if (position < 0 || position >= queueCount) {
@@ -361,3 +588,7 @@ public class RoomReservationRecorder {
     
     
 }
+
+
+
+    

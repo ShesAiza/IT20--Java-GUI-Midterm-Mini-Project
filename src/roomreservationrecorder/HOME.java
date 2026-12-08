@@ -19,8 +19,21 @@ public class HOME extends javax.swing.JFrame {
 
   
    public HOME() {
+
+    // CHECK ADMIN LOGIN
+    if (!AdminLogin.isAuthenticated) {
+
+        new AdminLogin().setVisible(true);
+
+        dispose();
+        return;
+    }
+    
     initComponents();
 
+    // LOAD PREVIOUSLY SAVED ROOM AND BOOKING RECORDS
+    tracker.loadFromFile();
+    
     setLocationRelativeTo(null);
     setTitle("Hotel Room Reservation Tracker");
 
