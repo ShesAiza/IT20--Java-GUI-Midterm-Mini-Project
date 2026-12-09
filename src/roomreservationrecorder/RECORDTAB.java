@@ -281,7 +281,8 @@ public class RECORDTAB extends javax.swing.JFrame {
 
     int confirm = javax.swing.JOptionPane.showConfirmDialog(
         this,
-        "Are you sure you want to delete Room " + roomNumber + "?",
+        "Are you sure you want to delete Room " + roomNumber + "?\n\n"
+        + "Any pending bookings for this room will also be cancelled.",
         "Confirm Delete",
         javax.swing.JOptionPane.YES_NO_OPTION,
         javax.swing.JOptionPane.WARNING_MESSAGE
@@ -301,8 +302,8 @@ public class RECORDTAB extends javax.swing.JFrame {
 
             javax.swing.JOptionPane.showMessageDialog(
                 this,
-                "Cannot delete this room.\n"
-                + "It may be occupied or have a pending booking."
+                "Cannot delete this room because it is currently occupied.\n"
+                + "Please vacate the room first."
             );
         }
     }

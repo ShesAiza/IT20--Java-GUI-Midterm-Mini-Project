@@ -15,7 +15,7 @@ public class REGISTER extends javax.swing.JFrame {
    
 
     
-public REGISTER() {
+    public REGISTER() {
 
     initComponents();
 
@@ -25,12 +25,8 @@ public REGISTER() {
     );
     setResizable(false);
 
-    // SET CORRECT WINDOW SIZE
+    // SET WINDOW SIZE
     jPanel1.setPreferredSize(
-        new java.awt.Dimension(480, 360)
-    );
-
-    jPanel1.setMinimumSize(
         new java.awt.Dimension(480, 360)
     );
 
@@ -41,9 +37,9 @@ public REGISTER() {
     );
 
     // BRING INPUT FIELDS TO FRONT
-    jPanel1.setComponentZOrder(jTextField1, 0);
     jPanel1.setComponentZOrder(jTextField2, 0);
-    jPanel1.setComponentZOrder(jTextField3, 0);
+    jPanel1.setComponentZOrder(jPasswordField1, 0);
+    jPanel1.setComponentZOrder(jPasswordField2, 0);
 
     // BRING LABELS TO FRONT
     jPanel1.setComponentZOrder(jLabel1, 0);
@@ -56,67 +52,77 @@ public REGISTER() {
     // CONNECT CREATE ACCOUNT BUTTON
     jButton1.addActionListener(e -> createAccount());
 
-    // RESTORE WINDOW SIZE
     pack();
-
-    // CENTER WINDOW
     setLocationRelativeTo(null);
     }
 
+    
     // CREATE AND SAVE ADMIN ACCOUNT
     private void createAccount() {
 
     String username = jTextField2.getText().trim();
-    String password = jTextField3.getText();
-    String confirmPassword = jTextField1.getText();
 
-    // CHECK EMPTY FIELDS
-    if (username.isEmpty() ||
-        password.isEmpty() ||
-        confirmPassword.isEmpty()) {
-
-        javax.swing.JOptionPane.showMessageDialog(
-            this, "Please complete all fields."
-        );
-        return;
-    }
-
-    // CHECK PASSWORD
-    if (password.length() < 6) {
-        javax.swing.JOptionPane.showMessageDialog(
-            this, "Password must contain at least 6 characters."
-        );
-        return;
-    }
-
-    // CONFIRM PASSWORD
-    if (!password.equals(confirmPassword)) {
-        javax.swing.JOptionPane.showMessageDialog(
-            this, "Passwords do not match!"
-        );
-        return;
-    }
-
-    char[] passwordChars = password.toCharArray();
+    // GET PASSWORDS FROM PASSWORD FIELDS
+    char[] password = jPasswordField1.getPassword();
+    char[] confirmPassword = jPasswordField2.getPassword();
 
     try {
 
-        // THIS IS WHERE YOU CALL ACCOUNTFILEHANDLER
+        // CHECK EMPTY FIELDS
+        if (username.isEmpty() ||
+            password.length == 0 ||
+            confirmPassword.length == 0) {
+
+            javax.swing.JOptionPane.showMessageDialog(
+                this, "Please complete all fields."
+            );
+            return;
+        }
+
+        // CHECK PASSWORD LENGTH
+        if (password.length < 6) {
+
+            javax.swing.JOptionPane.showMessageDialog(
+                this,
+                "Password must contain at least 6 characters."
+            );
+            return;
+        }
+
+        // CHECK PASSWORD CONFIRMATION
+        if (!java.util.Arrays.equals(
+            password, confirmPassword)) {
+
+            javax.swing.JOptionPane.showMessageDialog(
+                this, "Passwords do not match!"
+            );
+
+            jPasswordField2.setText("");
+            jPasswordField2.requestFocus();
+
+            return;
+        }
+
+        // SAVE ACCOUNT TO FILE
         boolean saved = AccountFileHandler.registerAccount(
-            username, passwordChars
+            username, password
         );
 
         if (saved) {
 
             javax.swing.JOptionPane.showMessageDialog(
                 this,
-                "Admin account created successfully!"
+                "Admin account created successfully!",
+                "Registration Successful",
+                javax.swing.JOptionPane.INFORMATION_MESSAGE
             );
 
-            jTextField1.setText("");
+            // CLEAR INPUT FIELDS
             jTextField2.setText("");
-            jTextField3.setText("");
+            jPasswordField1.setText("");
+            jPasswordField2.setText("");
 
+            // RETURN TO LOGIN
             this.dispose();
 
         } else {
@@ -135,23 +141,32 @@ public REGISTER() {
             "Error saving account: " + ex.getMessage()
         );
 
+    } catch (IllegalArgumentException ex) {
+
+        javax.swing.JOptionPane.showMessageDialog(
+            this, ex.getMessage()
+        );
+
     } finally {
 
-        java.util.Arrays.fill(passwordChars, '\0');
+        // CLEAR PASSWORD ARRAYS
+        java.util.Arrays.fill(password, '\0');
+        java.util.Arrays.fill(confirmPassword, '\0');
+        }
     }
-    }
+
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
         jPanel1 = new javax.swing.JPanel();
-        jTextField1 = new javax.swing.JTextField();
         jTextField2 = new javax.swing.JTextField();
-        jTextField3 = new javax.swing.JTextField();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
         jLabel3 = new javax.swing.JLabel();
         jButton1 = new javax.swing.JButton();
+        jPasswordField1 = new javax.swing.JPasswordField();
+        jPasswordField2 = new javax.swing.JPasswordField();
         jLabel4 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
@@ -159,23 +174,11 @@ public REGISTER() {
         jPanel1.setBackground(new java.awt.Color(255, 255, 255));
         jPanel1.setLayout(null);
 
-        jTextField1.setBackground(new java.awt.Color(255, 255, 255));
-        jTextField1.setForeground(new java.awt.Color(153, 153, 153));
-        jTextField1.addActionListener(this::jTextField1ActionPerformed);
-        jPanel1.add(jTextField1);
-        jTextField1.setBounds(140, 210, 170, 32);
-
         jTextField2.setBackground(new java.awt.Color(255, 255, 255));
         jTextField2.setForeground(new java.awt.Color(153, 153, 153));
         jTextField2.addActionListener(this::jTextField2ActionPerformed);
         jPanel1.add(jTextField2);
         jTextField2.setBounds(140, 90, 170, 32);
-
-        jTextField3.setBackground(new java.awt.Color(255, 255, 255));
-        jTextField3.setForeground(new java.awt.Color(153, 153, 153));
-        jTextField3.addActionListener(this::jTextField3ActionPerformed);
-        jPanel1.add(jTextField3);
-        jTextField3.setBounds(140, 150, 170, 32);
 
         jLabel1.setFont(new java.awt.Font("Segoe UI", 0, 10)); // NOI18N
         jLabel1.setForeground(new java.awt.Color(0, 0, 0));
@@ -202,6 +205,18 @@ public REGISTER() {
         jPanel1.add(jButton1);
         jButton1.setBounds(140, 250, 170, 30);
 
+        jPasswordField1.setBackground(new java.awt.Color(255, 255, 255));
+        jPasswordField1.setForeground(new java.awt.Color(153, 153, 153));
+        jPasswordField1.addActionListener(this::jPasswordField1ActionPerformed);
+        jPanel1.add(jPasswordField1);
+        jPasswordField1.setBounds(140, 150, 170, 30);
+
+        jPasswordField2.setBackground(new java.awt.Color(255, 255, 255));
+        jPasswordField2.setForeground(new java.awt.Color(153, 153, 153));
+        jPasswordField2.addActionListener(this::jPasswordField2ActionPerformed);
+        jPanel1.add(jPasswordField2);
+        jPasswordField2.setBounds(140, 210, 170, 30);
+
         jLabel4.setIcon(new javax.swing.ImageIcon(getClass().getResource("/roomreservationrecorder/Home background.jpg"))); // NOI18N
         jPanel1.add(jLabel4);
         jLabel4.setBounds(-3, -4, 480, 360);
@@ -210,27 +225,27 @@ public REGISTER() {
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, 470, Short.MAX_VALUE)
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, 355, Short.MAX_VALUE)
         );
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_jTextField1ActionPerformed
-
     private void jTextField2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField2ActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_jTextField2ActionPerformed
 
-    private void jTextField3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField3ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_jTextField3ActionPerformed
+    private void jPasswordField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jPasswordField1ActionPerformed
+        jPasswordField1.requestFocus();
+    }//GEN-LAST:event_jPasswordField1ActionPerformed
+
+    private void jPasswordField2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jPasswordField2ActionPerformed
+       jPasswordField2.requestFocus();
+    }//GEN-LAST:event_jPasswordField2ActionPerformed
 
     /**
      * @param args the command line arguments
@@ -264,8 +279,8 @@ public REGISTER() {
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JPanel jPanel1;
-    private javax.swing.JTextField jTextField1;
+    private javax.swing.JPasswordField jPasswordField1;
+    private javax.swing.JPasswordField jPasswordField2;
     private javax.swing.JTextField jTextField2;
-    private javax.swing.JTextField jTextField3;
     // End of variables declaration//GEN-END:variables
 }

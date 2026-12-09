@@ -12,33 +12,59 @@ import java.nio.file.StandardOpenOption;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 public class AccountFileHandler {
 
-    // SAVE ACCOUNTS IN YOUR DOCUMENTS FOLDER
     private static final Path ACCOUNT_FILE =
-    Paths.get(
-        System.getProperty("user.home"),
-        "Documents",
-        "FILE HANDLINGS DATU&LIBAGO",
-        "accounts.txt"
-    );
+        Paths.get(
+            System.getProperty("user.home"),
+            "Documents",
+            "FILE HANDLINGS DATU&LIBAGO",
+            "accounts.txt"
+        );
 
     private static final int ITERATIONS = 120000;
     private static final int KEY_LENGTH = 256;
 
-    // REGISTER ADMIN ACCOUNT
+    // ACCOUNT RECORD
+    private static class AccountRecord {
+
+        String username;
+        byte[] salt;
+        byte[] passwordHash;
+
+        AccountRecord(String username, byte[] salt,
+                      byte[] passwordHash) {
+
+            this.username = username;
+            this.salt = salt;
+            this.passwordHash = passwordHash;
+        }
+    }
+
+    // REGISTER NEW ACCOUNT
     public static boolean registerAccount(
         String username, char[] password)
         throws IOException, GeneralSecurityException {
+
+        if (username == null || password == null) {
+            throw new IllegalArgumentException(
+                "Invalid account information."
+            );
+        }
 
         username = username.trim();
 
         if (username.isEmpty() ||
             username.contains("|") ||
-            password == null || password.length == 0) {
+            username.contains("/") ||
+            username.contains("\n") ||
+            username.contains("\r") ||
+            password.length == 0) {
 
             throw new IllegalArgumentException(
                 "Invalid account information."
@@ -47,25 +73,13 @@ public class AccountFileHandler {
 
         Files.createDirectories(ACCOUNT_FILE.getParent());
 
+        ArrayList<AccountRecord> accounts = readAccounts();
+
         // CHECK DUPLICATE USERNAME
-        if (Files.exists(ACCOUNT_FILE)) {
+        for (AccountRecord account : accounts) {
 
-            try (BufferedReader reader =
-                Files.newBufferedReader(
-                    ACCOUNT_FILE, StandardCharsets.UTF_8)) {
-
-                String line;
-
-                while ((line = reader.readLine()) != null) {
-
-                    String[] parts = line.split("\\|", -1);
-
-                    if (parts.length == 3 &&
-                        parts[0].equalsIgnoreCase(username)) {
-
-                        return false;
-                    }
-                }
+            if (account.username.equalsIgnoreCase(username)) {
+                return false;
             }
         }
 
@@ -76,22 +90,16 @@ public class AccountFileHandler {
         // HASH PASSWORD
         byte[] passwordHash = hashPassword(password, salt);
 
-        // SAVE ACCOUNT
-        try (BufferedWriter writer =
-            Files.newBufferedWriter(
-                ACCOUNT_FILE,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.APPEND)) {
+        // ADD NEW ACCOUNT
+        accounts.add(
+            new AccountRecord(username, salt, passwordHash)
+        );
 
-            writer.write(
-                username + "|" +
-                toHex(salt) + "|" +
-                toHex(passwordHash)
-            );
+        // SORT ACCOUNTS ALPHABETICALLY
+        insertionSortAccounts(accounts);
 
-            writer.newLine();
-        }
+        // SAVE SORTED ACCOUNTS
+        writeAccounts(accounts);
 
         return true;
     }
@@ -107,7 +115,36 @@ public class AccountFileHandler {
             return false;
         }
 
-        username = username.trim();
+        ArrayList<AccountRecord> accounts = readAccounts();
+
+        for (AccountRecord account : accounts) {
+
+            if (account.username.equalsIgnoreCase(
+                username.trim())) {
+
+                byte[] enteredHash =
+                    hashPassword(password, account.salt);
+
+                return MessageDigest.isEqual(
+                    account.passwordHash,
+                    enteredHash
+                );
+            }
+        }
+
+        return false;
+    }
+
+    // READ ALL ACCOUNTS
+    private static ArrayList<AccountRecord> readAccounts()
+        throws IOException {
+
+        ArrayList<AccountRecord> accounts =
+            new ArrayList<>();
+
+        if (!Files.exists(ACCOUNT_FILE)) {
+            return accounts;
+        }
 
         try (BufferedReader reader =
             Files.newBufferedReader(
@@ -117,30 +154,143 @@ public class AccountFileHandler {
 
             while ((line = reader.readLine()) != null) {
 
-                String[] parts = line.split("\\|", -1);
+                try {
 
-                if (parts.length != 3 ||
-                    !parts[0].equalsIgnoreCase(username)) {
+                    // NEW NUMBERED FORMAT
+                    int marker = line.indexOf("). ");
 
-                    continue;
+                    if (marker >= 0) {
+
+                        String[] parts = line.substring(marker + 3)
+                            .split(" / ", -1);
+
+                        if (parts.length == 3 &&
+                            parts[1].startsWith("SALT:") &&
+                            parts[2].startsWith("HASH:")) {
+
+                            String username = parts[0];
+
+                            byte[] salt =
+                                Base64.getUrlDecoder().decode(
+                                    parts[1].substring(5)
+                                );
+
+                            byte[] hash =
+                                Base64.getUrlDecoder().decode(
+                                    parts[2].substring(5)
+                                );
+
+                            accounts.add(
+                                new AccountRecord(
+                                    username, salt, hash
+                                )
+                            );
+                        }
+                    }
+
+                    // OLD FORMAT SUPPORT
+                    else {
+
+                        String[] parts = line.split("\\|", -1);
+
+                        if (parts.length == 3) {
+
+                            accounts.add(
+                                new AccountRecord(
+                                    parts[0],
+                                    fromHex(parts[1]),
+                                    fromHex(parts[2])
+                                )
+                            );
+                        }
+                    }
+
+                } catch (RuntimeException invalidLine) {
+
+                    System.err.println(
+                        "Skipping invalid account record."
+                    );
                 }
-
-                byte[] salt = fromHex(parts[1]);
-                byte[] savedHash = fromHex(parts[2]);
-
-                byte[] enteredHash =
-                    hashPassword(password, salt);
-
-                return MessageDigest.isEqual(
-                    savedHash, enteredHash
-                );
             }
         }
 
-        return false;
+        return accounts;
     }
 
-    // HASH PASSWORD
+    // MANUAL INSERTION SORT BY USERNAME
+    private static void insertionSortAccounts(
+        ArrayList<AccountRecord> accounts) {
+
+        for (int i = 1; i < accounts.size(); i++) {
+
+            AccountRecord key = accounts.get(i);
+            int j = i - 1;
+
+            while (j >= 0 &&
+                accounts.get(j).username.compareToIgnoreCase(
+                    key.username
+                ) > 0) {
+
+                accounts.set(j + 1, accounts.get(j));
+                j--;
+            }
+
+            accounts.set(j + 1, key);
+        }
+    }
+
+    // SAVE NUMBERED ACCOUNTS
+    private static void writeAccounts(
+        ArrayList<AccountRecord> accounts)
+        throws IOException {
+
+        Files.createDirectories(ACCOUNT_FILE.getParent());
+
+        try (BufferedWriter writer =
+            Files.newBufferedWriter(
+                ACCOUNT_FILE,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE)) {
+
+            writer.write("ADMIN ACCOUNTS");
+            writer.newLine();
+            writer.write("==========================================");
+            writer.newLine();
+            writer.newLine();
+
+            for (int i = 0; i < accounts.size(); i++) {
+
+                AccountRecord account = accounts.get(i);
+
+                writer.write(
+                    (i + 1) + "). " +
+                    account.username +
+                    " / SALT:" +
+                    Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(account.salt) +
+                    " / HASH:" +
+                    Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(account.passwordHash)
+                );
+
+                writer.newLine();
+            }
+
+            writer.newLine();
+            writer.write("==========================================");
+            writer.newLine();
+
+            writer.write(
+                "TOTAL ACCOUNTS: " + accounts.size()
+            );
+
+            writer.newLine();
+        }
+    }
+
+    // HASH PASSWORD USING PBKDF2
     private static byte[] hashPassword(
         char[] password, byte[] salt)
         throws GeneralSecurityException {
@@ -164,26 +314,12 @@ public class AccountFileHandler {
         }
     }
 
-    // BYTE ARRAY TO HEXADECIMAL
-    private static String toHex(byte[] bytes) {
-
-        StringBuilder result = new StringBuilder();
-
-        for (byte b : bytes) {
-            result.append(
-                String.format("%02x", b & 0xff)
-            );
-        }
-
-        return result.toString();
-    }
-
-    // HEXADECIMAL TO BYTE ARRAY
+    // OLD HEX FORMAT SUPPORT
     private static byte[] fromHex(String hex) {
 
         if (hex.length() % 2 != 0) {
             throw new IllegalArgumentException(
-                "Invalid account file."
+                "Invalid hexadecimal data."
             );
         }
 
